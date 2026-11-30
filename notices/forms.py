@@ -5,11 +5,18 @@ from .models import Notice
 
 class UserRegistrationForm(UserCreationForm):
     email = forms.EmailField(required=True)
-    department = forms.ChoiceField(choices=Notice.DEPARTMENT_CHOICES, required=True)
 
     class Meta:
         model = User
-        fields = ['username', 'email', 'department', 'password1', 'password2']
+        fields = ['username', 'email', 'password1', 'password2']
+
+    def save(self, commit=True):
+        user = super().save(commit=commit)
+        if commit:
+            user.is_staff = False
+            user.is_superuser = False
+            user.save(update_fields=['is_staff', 'is_superuser'])
+        return user
 
 class NoticeForm(forms.ModelForm):
     class Meta:
@@ -39,4 +46,4 @@ class NoticeSearchForm(forms.Form):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['department'].choices = [('', 'All Departments')] + list(Notice.DEPARTMENT_CHOICES)
-        self.fields['notice_type'].choices = [('', 'All Types')] + list(Notice.NOTICE_TYPE_CHOICES) 
+        self.fields['notice_type'].choices = [('', 'All Types')] + list(Notice.NOTICE_TYPE_CHOICES)

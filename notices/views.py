@@ -5,7 +5,7 @@ from django.utils import timezone
 from .models import Notice
 from .forms import NoticeForm, NoticeSearchForm, UserRegistrationForm
 from django.contrib.auth.models import User
-from django.contrib.auth import logout
+from django.contrib.auth import authenticate, login, logout
 
 def is_admin(user):
     return user.is_staff
@@ -87,11 +87,42 @@ def register(request):
         form = UserRegistrationForm(request.POST)
         if form.is_valid():
             user = form.save()
+            # Automatically assign the 'student' role (non-admin) to new users
+            user.is_staff = False
+            user.save()
             messages.success(request, 'Account created successfully! You can now log in.')
             return redirect('login')
     else:
         form = UserRegistrationForm()
     return render(request, 'registration/register.html', {'form': form})
+
+def custom_login(request):
+    if request.user.is_authenticated:
+        return redirect('notice_list')
+
+    next_url = request.POST.get('next') or request.GET.get('next', '')
+
+    if request.method == 'POST':
+        role = request.POST.get('role', 'student')
+        username = request.POST.get('username', '').strip()
+        password = request.POST.get('password', '')
+        user = authenticate(request, username=username, password=password)
+
+        if user is not None:
+            if role == 'admin' and not user.is_staff:
+                messages.error(request, 'This account is not an admin account.')
+            elif role == 'student' and user.is_staff:
+                messages.error(request, 'Admin accounts must use the Admin login.')
+            else:
+                login(request, user)
+                return redirect(next_url or 'notice_list')
+        else:
+            messages.error(request, 'Invalid username or password.')
+
+    return render(request, 'registration/login.html', {
+        'next': next_url,
+        'selected_role': request.POST.get('role', 'student'),
+    })
 
 def custom_logout(request):
     logout(request)
